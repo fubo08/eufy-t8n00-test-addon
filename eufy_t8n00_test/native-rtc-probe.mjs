@@ -9,7 +9,8 @@ if(!['baseline','candidate'].includes(mode))throw Error('explicit qualification 
 const revisions={baseline:'91be47bc68fbf424121629172676a2662a339f0d',candidate:'c9e026f0d7da8829bb3bf33b29c33cce660a1d9d'};
 const persisted=['persistCold','persistRestored','persistPair'].includes(phase);
 const fresh=mode==='candidate'&&(!persisted||phase==='persistCold');
-const sessionFile='/data/rtc-c9e026f0/session.json';
+const sessionDirectory='/data/rtc-c9e026f0-followup';
+const sessionFile=`${sessionDirectory}/session.json`;
 const signals=[];
 const report={phase,fresh,persisted,signals,mode,source:revisions[mode],started:new Date().toISOString(),runs:[],scope:'Default camera.live(), decoded video and Opus PCM; no hearing, optics, sync or concurrency verification'};
 const output=`/data/native-rtc-${mode}-${phase}-diagnostic.json`;
@@ -17,6 +18,9 @@ let client;const held=new Set(),children=new Set();
 const safeError=e=>String(e?.message??e).replace(/https?:\/\/\S+/g,'[endpoint]').replace(/\bT[A-Z0-9]{12,}\b/g,'[device]').replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[address]').slice(0,350);
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 function save(){fs.writeFileSync(output,JSON.stringify(report,null,2),{mode:0o600});}
+function decodeOpus(packets){
+  return spawnSync('ffmpeg',['-hide_banner','-nostdin','-loglevel','error','-f','ogg','-i','pipe:0','-ac','1','-ar','48000','-f','s16le','pipe:1'],{input:opusOgg(packets),timeout:10000,maxBuffer:8*1024*1024});
+}
 const deadline=setTimeout(()=>{report.status='deadline';save();console.log('[native-rtc-qualification] '+JSON.stringify(report));for(const h of held)h.stop();for(const p of children)p.kill('SIGKILL');process.exit(1);},160000);
 try{
   const sdk=await import(`/sdks/${mode}/dist/index.js`);
@@ -32,7 +36,7 @@ try{
   if(!fresh&&!report.cachedSessionAccepted){report.status='fresh_login_required';save();}
   else{
     const options=JSON.parse(fs.readFileSync('/data/options.json','utf8'));
-    if(phase==='persistCold')fs.mkdirSync('/data/rtc-c9e026f0',{mode:0o700});
+    if(phase==='persistCold')fs.mkdirSync(sessionDirectory,{mode:0o700});
     const store=persisted?new sdk.FileSessionStore(sessionFile):new sdk.MemorySessionStore();
     if(!fresh&&!persisted)store.save(structuredClone(saved));
     client=new sdk.EufyMega({email:options.email,...(fresh?{password:options.password}:{}),countryCode:options.country,store,autoRealtime:false,...(phase==='persistPair'?{sessionPerCamera:true}:{}),pollMs:0,storedSnapshotCache:false,logger:{debug(message){if(mode==='candidate'&&typeof message==='string'&&message.startsWith('[rtc-signal] ')&&signals.length<160)signals.push(safeError(message));},info(){},warn(){},error(){}}});
@@ -100,10 +104,19 @@ try{
           run.decodedVideoFrames=frames.length;run.decodedGeometry=[...new Set(frames.map(m=>m[1]))];
         }
         if(opus.length){
-          const pcm=spawnSync('ffmpeg',['-hide_banner','-nostdin','-loglevel','error','-f','ogg','-i','pipe:0','-ac','1','-ar','48000','-f','s16le','pipe:1'],{input:opusOgg(opus),timeout:10000,maxBuffer:8*1024*1024});
+          const pcm=decodeOpus(opus);
           run.audioDecoderExit=pcm.status;
           run.decodedAudioSamples=(pcm.stdout?.length??0)/2;
           run.audioDecoderReportedErrors=Boolean(pcm.stderr?.length||pcm.error);
+          if(run.audioDecoderReportedErrors){
+            const log=pcm.stderr?.toString()??'';
+            run.opusDecoderErrors=log.split('\n').filter(line=>/invalid|error|failed/i.test(line)).length;
+            run.opusDecoderInvalidPacket=/invalid.*(?:packet|frame)|(?:packet|frame).*invalid|error decoding/i.test(log);
+            const silence=Buffer.from([0xf8,0xff,0xfe]);
+            const control=decodeOpus([silence,silence,silence]);
+            run.audioDecoderControlSamples=(control.stdout?.length??0)/2;
+            run.audioDecoderControlExit=control.status;
+          }
         }
         run.maxAudioArrivalGapMs=Math.round(Math.max(0,...gaps));run.completed=new Date().toISOString();save();
       }
