@@ -6,10 +6,10 @@ import {opusOgg} from './opus-ogg.mjs';
 const mode=process.argv[2];
 const phase=process.argv[3]??'previous';
 if(!['baseline','candidate'].includes(mode))throw Error('explicit qualification mode required');
-const revisions={baseline:'91be47bc68fbf424121629172676a2662a339f0d',candidate:'bbc529ac9fbdacdae80c7f70c97555531ba67941'};
+const revisions={baseline:'91be47bc68fbf424121629172676a2662a339f0d',candidate:'c9e026f0d7da8829bb3bf33b29c33cce660a1d9d'};
 const persisted=['persistCold','persistRestored','persistPair'].includes(phase);
 const fresh=mode==='candidate'&&(!persisted||phase==='persistCold');
-const sessionFile='/data/rtc-bbc529ac/session.json';
+const sessionFile='/data/rtc-c9e026f0/session.json';
 const signals=[];
 const report={phase,fresh,persisted,signals,mode,source:revisions[mode],started:new Date().toISOString(),runs:[],scope:'Default camera.live(), decoded video and Opus PCM; no hearing, optics, sync or concurrency verification'};
 const output=`/data/native-rtc-${mode}-${phase}-diagnostic.json`;
@@ -32,10 +32,10 @@ try{
   if(!fresh&&!report.cachedSessionAccepted){report.status='fresh_login_required';save();}
   else{
     const options=JSON.parse(fs.readFileSync('/data/options.json','utf8'));
-    if(phase==='persistCold')fs.mkdirSync('/data/rtc-bbc529ac',{mode:0o700});
+    if(phase==='persistCold')fs.mkdirSync('/data/rtc-c9e026f0',{mode:0o700});
     const store=persisted?new sdk.FileSessionStore(sessionFile):new sdk.MemorySessionStore();
     if(!fresh&&!persisted)store.save(structuredClone(saved));
-    client=new sdk.EufyMega({email:options.email,...(fresh?{password:options.password}:{}),countryCode:options.country,store,autoRealtime:false,sessionPerCamera:phase==='persistPair',pollMs:0,storedSnapshotCache:false,logger:{debug(message){if(mode==='candidate'&&typeof message==='string'&&message.startsWith('[rtc-signal] ')&&signals.length<160)signals.push(safeError(message));},info(){},warn(){},error(){}}});
+    client=new sdk.EufyMega({email:options.email,...(fresh?{password:options.password}:{}),countryCode:options.country,store,autoRealtime:false,...(phase==='persistPair'?{sessionPerCamera:true}:{}),pollMs:0,storedSnapshotCache:false,logger:{debug(message){if(mode==='candidate'&&typeof message==='string'&&message.startsWith('[rtc-signal] ')&&signals.length<160)signals.push(safeError(message));},info(){},warn(){},error(){}}});
     client.on('error',()=>{});
     const login=await client.login();
     report.loginStatus=login.status;
