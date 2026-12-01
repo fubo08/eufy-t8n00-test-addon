@@ -7,9 +7,10 @@ const mode=process.argv[2];
 const phase=process.argv[3]??'previous';
 if(!['baseline','candidate'].includes(mode))throw Error('explicit qualification mode required');
 const revisions={baseline:'91be47bc68fbf424121629172676a2662a339f0d',candidate:'e18b8d30b8a50baf6996770a4ce8e8da0972b159'};
-const persisted=['persistCold','persistRestored','persistPair'].includes(phase);
+const persistedModels={persistCold:['T8P00'],persistRestored:['T8P00'],persistPair:['T8P00','T8E00'],persistS4:['T8E00']};
+const persisted=Object.hasOwn(persistedModels,phase);
 const fresh=mode==='candidate'&&(!persisted||phase==='persistCold');
-const sessionDirectory='/data/rtc-e18b8d30';
+const sessionDirectory='/data/rtc-e18b8d30-s4-control';
 const sessionFile=`${sessionDirectory}/session.json`;
 const signals=[];
 const report={phase,fresh,persisted,signals,audioDiagnostics:[],mode,source:revisions[mode],started:new Date().toISOString(),runs:[],scope:'Default camera.live(), video continuity and decoded Opus PCM; no audible playback, per-optic selection or sync verification'};
@@ -48,7 +49,7 @@ try{
         }
       },info(){},warn(){},error(){},
     };
-    client=new sdk.EufyMega({email:options.email,...(fresh?{password:options.password}:{}),countryCode:options.country,store,autoRealtime:false,...(phase==='persistPair'?{sessionPerCamera:true}:{}),pollMs:0,storedSnapshotCache:false,logger});
+    client=new sdk.EufyMega({email:options.email,...(fresh?{password:options.password}:{}),countryCode:options.country,store,autoRealtime:false,...(['persistPair','persistS4'].includes(phase)?{sessionPerCamera:true}:{}),pollMs:0,storedSnapshotCache:false,logger});
     client.on('error',()=>{});
     const login=await client.login();
     report.loginStatus=login.status;
@@ -58,7 +59,7 @@ try{
     const hubs=inventory.filter(d=>d.model==='T8N00');
     if(hubs.length!==1)throw Error('expected_one_nvr');
     const attached=inventory.filter(d=>d.stationSn===hubs[0].sn).sort((a,b)=>a.sn.localeCompare(b.sn));
-    const models=persisted?(phase==='persistPair'?['T8P00','T8E00']:['T8P00']):phase==='warm'?['T8P00','T8P00']:phase==='cold'||phase==='hostCold'?['T8P00']:['T8E00','T8P00'];
+    const models=persistedModels[phase]??(phase==='warm'?['T8P00','T8P00']:phase==='cold'||phase==='hostCold'?['T8P00']:['T8E00','T8P00']);
     const targets=models.map(model=>attached.find(d=>d.model===model));
     if(targets.some(d=>!d))throw Error('camera_missing');
     const measure=async target=>{
