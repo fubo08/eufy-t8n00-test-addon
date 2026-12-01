@@ -29,7 +29,7 @@ WORKDIR /sdks/baseline
 RUN curl -fsSL https://codeload.github.com/mega-yfue/eufy-sdk/tar.gz/91be47bc68fbf424121629172676a2662a339f0d | tar -xz --strip-components=1
 RUN npm ci --ignore-scripts && npm run verify && npm prune --omit=dev --ignore-scripts
 WORKDIR /sdks/candidate
-RUN curl -fsSL https://codeload.github.com/mega-yfue/eufy-sdk/tar.gz/c9e026f0d7da8829bb3bf33b29c33cce660a1d9d | tar -xz --strip-components=1
+RUN curl -fsSL https://codeload.github.com/mega-yfue/eufy-sdk/tar.gz/e18b8d30b8a50baf6996770a4ce8e8da0972b159 | tar -xz --strip-components=1
 RUN npm ci --ignore-scripts && npm run verify && npm prune --omit=dev --ignore-scripts
 
 FROM ghcr.io/mega-yfue/ha-eufy-sdk-bridge:0.7.2

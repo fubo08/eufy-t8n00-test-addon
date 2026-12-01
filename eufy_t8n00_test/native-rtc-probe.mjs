@@ -6,13 +6,13 @@ import {opusOgg} from './opus-ogg.mjs';
 const mode=process.argv[2];
 const phase=process.argv[3]??'previous';
 if(!['baseline','candidate'].includes(mode))throw Error('explicit qualification mode required');
-const revisions={baseline:'91be47bc68fbf424121629172676a2662a339f0d',candidate:'c9e026f0d7da8829bb3bf33b29c33cce660a1d9d'};
+const revisions={baseline:'91be47bc68fbf424121629172676a2662a339f0d',candidate:'e18b8d30b8a50baf6996770a4ce8e8da0972b159'};
 const persisted=['persistCold','persistRestored','persistPair'].includes(phase);
 const fresh=mode==='candidate'&&(!persisted||phase==='persistCold');
-const sessionDirectory='/data/rtc-c9e026f0-followup';
+const sessionDirectory='/data/rtc-e18b8d30';
 const sessionFile=`${sessionDirectory}/session.json`;
 const signals=[];
-const report={phase,fresh,persisted,signals,mode,source:revisions[mode],started:new Date().toISOString(),runs:[],scope:'Default camera.live(), decoded video and Opus PCM; no hearing, optics, sync or concurrency verification'};
+const report={phase,fresh,persisted,signals,audioDiagnostics:[],mode,source:revisions[mode],started:new Date().toISOString(),runs:[],scope:'Default camera.live(), video continuity and decoded Opus PCM; no audible playback, per-optic selection or sync verification'};
 const output=`/data/native-rtc-${mode}-${phase}-diagnostic.json`;
 let client;const held=new Set(),children=new Set();
 const safeError=e=>String(e?.message??e).replace(/https?:\/\/\S+/g,'[endpoint]').replace(/\bT[A-Z0-9]{12,}\b/g,'[device]').replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[address]').slice(0,350);
@@ -39,7 +39,16 @@ try{
     if(phase==='persistCold')fs.mkdirSync(sessionDirectory,{mode:0o700});
     const store=persisted?new sdk.FileSessionStore(sessionFile):new sdk.MemorySessionStore();
     if(!fresh&&!persisted)store.save(structuredClone(saved));
-    client=new sdk.EufyMega({email:options.email,...(fresh?{password:options.password}:{}),countryCode:options.country,store,autoRealtime:false,...(phase==='persistPair'?{sessionPerCamera:true}:{}),pollMs:0,storedSnapshotCache:false,logger:{debug(message){if(mode==='candidate'&&typeof message==='string'&&message.startsWith('[rtc-signal] ')&&signals.length<160)signals.push(safeError(message));},info(){},warn(){},error(){}}});
+    const logger={
+      debug(message){
+        if(mode!=='candidate'||typeof message!=='string')return;
+        if(message.startsWith('[rtc-signal] ')&&signals.length<160)signals.push(safeError(message));
+        if(message.startsWith('[rtc-pm] audio ')&&report.audioDiagnostics.length<30){
+          report.audioDiagnostics.push(message.replace(/\bhead=\S+/,'head=[omitted]').slice(0,200));
+        }
+      },info(){},warn(){},error(){},
+    };
+    client=new sdk.EufyMega({email:options.email,...(fresh?{password:options.password}:{}),countryCode:options.country,store,autoRealtime:false,...(phase==='persistPair'?{sessionPerCamera:true}:{}),pollMs:0,storedSnapshotCache:false,logger});
     client.on('error',()=>{});
     const login=await client.login();
     report.loginStatus=login.status;
@@ -57,7 +66,8 @@ try{
       const run={attempt:report.runs.length+1,signalIndex:signals.length,model:target.model,viewsMethod:typeof camera?.views==='function',outputResolutionsMethod:typeof camera?.outputResolutions==='function',views:camera?.views?.(),outputs:camera?.outputResolutions?.(),videoPackets:0,audioPackets:0,audioCodecs:[],decodedVideoFrames:0,decodedGeometry:[],firstVideoMs:null,firstAudioMs:null};
       report.runs.push(run);save();
       run.started=new Date().toISOString();
-      const start=performance.now();let decoder,log='',finished=false,lastAudio;
+      const start=performance.now();let decoder,log='',finished=false,lastAudio,lastVideo;
+      run.maxVideoArrivalGapMs=0;
       const gaps=[], opus=[];let resolveReady;
       const ready=new Promise(r=>{resolveReady=r;});
       let h;
@@ -78,7 +88,10 @@ try{
       held.add(h);
       const onError=error=>{run.streamError=true;run.streamErrorMessage=safeError(error);resolveReady(false);};h.on('error',onError);
       h.on('video',frame=>{
-        run.videoPackets++;run.firstVideoMs??=Math.round(performance.now()-start);resolveReady(true);
+        const now=performance.now();
+        run.videoPackets++;run.firstVideoMs??=Math.round(now-start);run.lastVideoMs=Math.round(now-start);resolveReady(true);
+        if(lastVideo!==undefined)run.maxVideoArrivalGapMs=Math.max(run.maxVideoArrivalGapMs,Math.round(now-lastVideo));
+        lastVideo=now;
         if(!decoder&&['h264','h265'].includes(frame.codec)){
           decoder=spawn('ffmpeg',['-hide_banner','-nostdin','-f',frame.codec==='h265'?'hevc':'h264','-i','pipe:0','-vf','showinfo','-f','null','-'],{stdio:['pipe','ignore','pipe']});
           children.add(decoder);decoder.stdin.on('error',()=>{});
@@ -96,7 +109,9 @@ try{
       const first=setTimeout(()=>resolveReady(false),30000);
       try{const arrived=await ready;clearTimeout(first);if(arrived)await pause(15000);else run.firstVideoTimeout=true;}
       finally{
-        clearTimeout(first);finished=true;h.stop();held.delete(h);
+        clearTimeout(first);finished=true;
+        run.observedMs=Math.round(performance.now()-start);
+        h.stop();held.delete(h);
         if(decoder){
           const closed=new Promise(r=>decoder.once('close',code=>{run.videoDecoderExit=code;r();}));
           decoder.stdin.end();await Promise.race([closed,pause(5000)]);if(decoder.exitCode===null){decoder.kill('SIGKILL');await closed;}children.delete(decoder);
