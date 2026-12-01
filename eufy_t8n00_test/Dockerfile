@@ -57,8 +57,9 @@ WORKDIR /sdks/baseline
 RUN npm ci --omit=dev --ignore-scripts && node -e "require('node-datachannel')"
 WORKDIR /app
 COPY opus-ogg.mjs /qualification/opus-ogg.mjs
+COPY rtc-audio-format.mjs /qualification/rtc-audio-format.mjs
 COPY native-rtc-probe.mjs /qualification/native-rtc-probe.mjs
-RUN node --check /qualification/native-rtc-probe.mjs
+RUN node --check /qualification/native-rtc-probe.mjs && node --check /qualification/rtc-audio-format.mjs
 COPY run.sh /run.sh
 RUN chmod +x /run.sh && sh -n /run.sh
 CMD ["/run.sh"]

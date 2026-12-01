@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import {spawn, spawnSync} from 'node:child_process';
 import {opusOgg} from './opus-ogg.mjs';
+import {inspectAacFraming} from './rtc-audio-format.mjs';
 const mode=process.argv[2];
 const phase=process.argv[3]??'previous';
 if(!['baseline','candidate'].includes(mode))throw Error('explicit qualification mode required');
@@ -19,9 +20,10 @@ let client;const held=new Set(),children=new Set();
 const safeError=e=>String(e?.message??e).replace(/https?:\/\/\S+/g,'[endpoint]').replace(/\bT[A-Z0-9]{12,}\b/g,'[device]').replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[address]').slice(0,350);
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 function save(){fs.writeFileSync(output,JSON.stringify(report,null,2),{mode:0o600});}
-function decodeOpus(packets){
-  return spawnSync('ffmpeg',['-hide_banner','-nostdin','-loglevel','error','-f','ogg','-i','pipe:0','-ac','1','-ar','48000','-f','s16le','pipe:1'],{input:opusOgg(packets),timeout:10000,maxBuffer:8*1024*1024});
+function decodeAudio(format,input){
+  return spawnSync('ffmpeg',['-hide_banner','-nostdin','-loglevel','error','-f',format,'-i','pipe:0','-ac','1','-ar','48000','-f','s16le','pipe:1'],{input,timeout:10000,maxBuffer:8*1024*1024});
 }
+const decodeOpus=packets=>decodeAudio('ogg',opusOgg(packets));
 const deadline=setTimeout(()=>{report.status='deadline';save();console.log('[native-rtc-qualification] '+JSON.stringify(report));for(const h of held)h.stop();for(const p of children)p.kill('SIGKILL');process.exit(1);},160000);
 try{
   const sdk=await import(`/sdks/${mode}/dist/index.js`);
@@ -59,7 +61,7 @@ try{
     const hubs=inventory.filter(d=>d.model==='T8N00');
     if(hubs.length!==1)throw Error('expected_one_nvr');
     const attached=inventory.filter(d=>d.stationSn===hubs[0].sn).sort((a,b)=>a.sn.localeCompare(b.sn));
-    const models=persistedModels[phase]??(phase==='warm'?['T8P00','T8P00']:phase==='cold'||phase==='hostCold'?['T8P00']:['T8E00','T8P00']);
+    const models=persistedModels[phase]??(phase==='warm'?['T8P00','T8P00']:['cold','hostCold','audioFormat'].includes(phase)?['T8P00']:['T8E00','T8P00']);
     const targets=models.map(model=>attached.find(d=>d.model===model));
     if(targets.some(d=>!d))throw Error('camera_missing');
     const measure=async target=>{
@@ -104,11 +106,11 @@ try{
       h.on('audio',frame=>{
         const now=performance.now();run.audioPackets++;run.firstAudioMs??=Math.round(now-start);
         if(!run.audioCodecs.includes(frame.codec))run.audioCodecs.push(frame.codec);
-        if(frame.codec==='opus'&&frame.data.length>0&&frame.data.length<8192&&opus.length<3000)opus.push(Buffer.from(frame.data));
+        if((frame.codec==='opus'||phase==='audioFormat')&&frame.data.length>0&&frame.data.length<8192&&opus.length<3000)opus.push(Buffer.from(frame.data));
         if(lastAudio!==undefined)gaps.push(now-lastAudio);lastAudio=now;
       });
       const first=setTimeout(()=>resolveReady(false),30000);
-      try{const arrived=await ready;clearTimeout(first);if(arrived)await pause(15000);else run.firstVideoTimeout=true;}
+      try{const arrived=await ready;clearTimeout(first);if(arrived)await pause(phase==='audioFormat'?4500:15000);else run.firstVideoTimeout=true;}
       finally{
         clearTimeout(first);finished=true;
         run.observedMs=Math.round(performance.now()-start);
@@ -120,6 +122,14 @@ try{
           run.decodedVideoFrames=frames.length;run.decodedGeometry=[...new Set(frames.map(m=>m[1]))];
         }
         if(opus.length){
+          if(phase==='audioFormat'){
+            run.aacFraming=inspectAacFraming(opus);
+            const input=Buffer.concat(opus);
+            run.aacDecoderChecks=['aac','loas'].map(format=>{
+              const pcm=decodeAudio(format,input);
+              return {format,exit:pcm.status,samples:(pcm.stdout?.length??0)/2,errors:Boolean(pcm.stderr?.length||pcm.error)};
+            });
+          }
           const pcm=decodeOpus(opus);
           run.audioDecoderExit=pcm.status;
           run.decodedAudioSamples=(pcm.stdout?.length??0)/2;
