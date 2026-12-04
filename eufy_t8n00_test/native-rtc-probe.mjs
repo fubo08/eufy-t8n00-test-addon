@@ -15,7 +15,7 @@ const fresh=mode==='candidate'&&(!persisted||phase==='persistCold');
 const sessionDirectory='/data/rtc-1686fb4d';
 const sessionFile=`${sessionDirectory}/session.json`;
 const signals=[];
-const report={phase,fresh,persisted,signals,audioDiagnostics:[],videoDiagnostics:[],mode,source:revisions[mode],started:new Date().toISOString(),runs:[],scope:'Default camera.live(), decoded audio and video, outbound SDK talkback frame counts; no audible playback, per-optic selection or sync verification'};
+const report={phase,fresh,persisted,signals,audioDiagnostics:[],videoDiagnostics:[],mode,source:revisions[mode],started:new Date().toISOString(),runs:[],scope:'Default camera.live(), decoded audio and video, and SDK talkback queue; no audible playback, per-optic selection or sync verification'};
 const output=`/data/native-rtc-${mode}-${phase}-diagnostic.json`;
 let client;const held=new Set(),children=new Set();
 const safeError=e=>String(e?.message??e).replace(/https?:\/\/\S+/g,'[endpoint]').replace(/\bT[A-Z0-9]{12,}\b/g,'[device]').replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[address]').slice(0,350);
@@ -29,15 +29,7 @@ const deadline=setTimeout(()=>{report.status='deadline';save();console.log('[nat
 try{
   const sdk=await import(`/sdks/${mode}/dist/index.js`);
   const checkTalkback=mode==='candidate'&&['persistPair','persistRestored','persistS4'].includes(phase);
-  let talkbackChain=Promise.resolve(),sentTalkUnits=0;
-  if(checkTalkback){
-    const {RtcPmLiveStream}=await import('/sdks/candidate/dist/transport/rtc/pm-live.js');
-    const sendAudio=RtcPmLiveStream.prototype.sendAudio;
-    RtcPmLiveStream.prototype.sendAudio=function(unit){
-      sendAudio.call(this,unit);
-      sentTalkUnits++;
-    };
-  }
+  let talkbackChain=Promise.resolve();
   if(mode==='baseline'){
     const {createRequire}=await import('node:module');
     const require=createRequire('/sdks/baseline/package.json');
@@ -130,7 +122,7 @@ try{
           const observation=pause(phase==='audioFormat'?4500:15000);
           if(checkTalkback){
             talkbackChain=talkbackChain.then(async()=>{
-              run.talkback=await probeTalkback(camera,()=>sentTalkUnits,safeError);
+              run.talkback=await probeTalkback(camera,safeError);
             });
             await Promise.all([observation,talkbackChain]);
           }else await observation;

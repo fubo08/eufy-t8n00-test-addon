@@ -4,11 +4,11 @@ import {spawnSync} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {inspectAacFraming} from './rtc-audio-format.mjs';
 
-export async function probeTalkback(camera,count,safeError){
+export async function probeTalkback(camera,safeError){
   if(typeof camera.talkback!=='function')return {status:'not_exposed'};
   const clip=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-f','lavfi','-i','sine=frequency=880:sample_rate=16000:duration=0.64','-af','volume=0.12','-ac','1','-c:a','aac','-b:a','20k','-f','adts','pipe:1'],{timeout:5000,maxBuffer:65536});
   if(clip.status!==0||inspectAacFraming([clip.stdout]).adtsPackets!==1)return {status:'fixture_generation_failed'};
-  const before=count(),errors=[];
+  const errors=[];
   let talk,expired=false,openTimer,drainTimer;
   const result={status:'failed',errors};
   try{
@@ -35,7 +35,6 @@ export async function probeTalkback(camera,count,safeError){
   finally{
     clearTimeout(openTimer);clearTimeout(drainTimer);
     if(talk)try{await talk.stop();}catch(error){errors.push(safeError(error));}
-    result.outboundUnits=count()-before;
   }
   return result;
 }
