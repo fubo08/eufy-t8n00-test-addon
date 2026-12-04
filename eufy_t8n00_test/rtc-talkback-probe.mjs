@@ -21,7 +21,8 @@ export async function probeTalkback(camera,safeError){
     result.codec=talk.codec;
     talk.on('error',error=>errors.push(safeError(error)));
     if(talk.codec!=='aac-lc'){result.status='fixture_codec_mismatch';return result;}
-    await delay(2500);
+    await delay(10500);
+    if(errors.length){result.status='start_error';return result;}
     const done=new Promise(resolve=>{
       talk.on('finished',()=>resolve(true));
       drainTimer=setTimeout(()=>resolve(false),2200);

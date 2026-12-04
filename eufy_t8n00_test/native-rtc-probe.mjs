@@ -28,7 +28,7 @@ const decodeOpus=packets=>decodeAudio('ogg',opusOgg(packets));
 const deadline=setTimeout(()=>{report.status='deadline';save();console.log('[native-rtc-qualification] '+JSON.stringify(report));for(const h of held)h.stop();for(const p of children)p.kill('SIGKILL');process.exit(1);},160000);
 try{
   const sdk=await import(`/sdks/${mode}/dist/index.js`);
-  const checkTalkback=mode==='candidate'&&['persistPair','persistRestored','persistS4'].includes(phase);
+  const checkTalkback=mode==='candidate'&&['persistPair','persistRestored','persistS4','soloTalkback'].includes(phase);
   let talkbackChain=Promise.resolve();
   if(mode==='baseline'){
     const {createRequire}=await import('node:module');
@@ -45,10 +45,15 @@ try{
     if(phase==='persistCold')fs.mkdirSync(sessionDirectory,{mode:0o700});
     const store=persisted?new sdk.FileSessionStore(sessionFile):new sdk.MemorySessionStore();
     if(!fresh&&!persisted)store.save(structuredClone(saved));
+    let signalChars=0;
     const logger={
       debug(message){
         if(mode!=='candidate'||typeof message!=='string')return;
-        if(message.startsWith('[rtc-signal] ')&&signals.length<160)signals.push(safeError(message));
+        if(message.startsWith('[rtc-signal] ')&&signalChars<4200){
+          const line=safeError(message);
+          signalChars+=line.length;
+          signals.push(line);
+        }
         if(message.startsWith('[rtc-pm] video:')&&report.videoDiagnostics.length<12)report.videoDiagnostics.push(safeError(message));
         if(message.startsWith('[rtc-pm] audio ')&&report.audioDiagnostics.length<30){
           report.audioDiagnostics.push(message.replace(/\bhead=\S+/,'head=[omitted]').slice(0,200));
@@ -65,7 +70,11 @@ try{
     const hubs=inventory.filter(d=>d.model==='T8N00');
     if(hubs.length!==1)throw Error('expected_one_nvr');
     const attached=inventory.filter(d=>d.stationSn===hubs[0].sn).sort((a,b)=>a.sn.localeCompare(b.sn));
-    const models=persistedModels[phase]??(phase==='warm'?['T8P00','T8P00']:['cold','hostCold','audioFormat'].includes(phase)?['T8P00']:['T8E00','T8P00']);
+    const models=persistedModels[phase]??(
+      phase==='warm'?['T8P00','T8P00']:
+      ['cold','hostCold','audioFormat'].includes(phase)?['T8P00']:
+      phase==='soloTalkback'?['T8P00','T8E00']:['T8E00','T8P00']
+    );
     const targets=models.map(model=>attached.find(d=>d.model===model));
     if(targets.some(d=>!d))throw Error('camera_missing');
     const measure=async target=>{

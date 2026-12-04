@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 profile="$(jq -r '.qualification_profile // "combined78"' /data/options.json)"
-case "$profile" in sdkAudioFormat) exec node /qualification/native-rtc-probe.mjs candidate audioFormat ;; esac
+case "$profile" in sdkAudioFormat) exec node /qualification/native-rtc-probe.mjs candidate audioFormat ;; sdkSoloTalkback) exec node /qualification/native-rtc-probe.mjs candidate soloTalkback ;; esac
 case "$profile" in combined78|fullhd05|fullhd78|registry05|sdkBaseline|sdk685|sdkWarm|sdkCold|sdkPersistCold|sdkPersistRestored|sdkPersistPair|sdkPersistS4) ;; *) echo 'Unsupported audio qualification profile' >&2; exit 1 ;; esac
 case "$profile" in sdkBaseline) exec node /qualification/native-rtc-probe.mjs baseline ;; sdk685) exec node /qualification/native-rtc-probe.mjs candidate ;; sdkWarm) exec node /qualification/native-rtc-probe.mjs candidate warm ;; sdkCold) exec node /qualification/native-rtc-probe.mjs candidate cold ;; sdkPersistCold) exec node /qualification/native-rtc-probe.mjs candidate persistCold ;; sdkPersistRestored) exec node /qualification/native-rtc-probe.mjs candidate persistRestored ;; sdkPersistPair) exec node /qualification/native-rtc-probe.mjs candidate persistPair ;; sdkPersistS4) exec node /qualification/native-rtc-probe.mjs candidate persistS4 ;; esac
 cd "/profiles/$profile"
