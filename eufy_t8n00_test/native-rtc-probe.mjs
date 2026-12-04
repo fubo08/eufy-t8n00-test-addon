@@ -4,29 +4,40 @@ import fs from 'node:fs';
 import {spawn, spawnSync} from 'node:child_process';
 import {opusOgg} from './opus-ogg.mjs';
 import {inspectAacFraming} from './rtc-audio-format.mjs';
+import {probeTalkback} from './rtc-talkback-probe.mjs';
 const mode=process.argv[2];
 const phase=process.argv[3]??'previous';
 if(!['baseline','candidate'].includes(mode))throw Error('explicit qualification mode required');
-const revisions={baseline:'91be47bc68fbf424121629172676a2662a339f0d',candidate:'8f96b1eca505b0feafb02952177b82463477d41e'};
+const revisions={baseline:'91be47bc68fbf424121629172676a2662a339f0d',candidate:'1686fb4d285dd19bb31d57567705e5d86561da45'};
 const persistedModels={persistCold:['T8P00'],persistRestored:['T8P00'],persistPair:['T8P00','T8E00'],persistS4:['T8E00']};
 const persisted=Object.hasOwn(persistedModels,phase);
 const fresh=mode==='candidate'&&(!persisted||phase==='persistCold');
-const sessionDirectory='/data/rtc-8f96b1ec';
+const sessionDirectory='/data/rtc-1686fb4d';
 const sessionFile=`${sessionDirectory}/session.json`;
 const signals=[];
-const report={phase,fresh,persisted,signals,audioDiagnostics:[],mode,source:revisions[mode],started:new Date().toISOString(),runs:[],scope:'Default camera.live(), video continuity and decoded Opus PCM; no audible playback, per-optic selection or sync verification'};
+const report={phase,fresh,persisted,signals,audioDiagnostics:[],videoDiagnostics:[],mode,source:revisions[mode],started:new Date().toISOString(),runs:[],scope:'Default camera.live(), decoded audio and video, outbound SDK talkback frame counts; no audible playback, per-optic selection or sync verification'};
 const output=`/data/native-rtc-${mode}-${phase}-diagnostic.json`;
 let client;const held=new Set(),children=new Set();
 const safeError=e=>String(e?.message??e).replace(/https?:\/\/\S+/g,'[endpoint]').replace(/\bT[A-Z0-9]{12,}\b/g,'[device]').replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[address]').slice(0,350);
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 function save(){fs.writeFileSync(output,JSON.stringify(report,null,2),{mode:0o600});}
 function decodeAudio(format,input){
-  return spawnSync('ffmpeg',['-hide_banner','-nostdin','-loglevel','error','-f',format,'-i','pipe:0','-ac','1','-ar','48000','-f','s16le','pipe:1'],{input,timeout:10000,maxBuffer:8*1024*1024});
+  return spawnSync('ffmpeg',['-hide_banner','-nostdin','-loglevel','error','-f',format,'-i','pipe:0','-ac','1','-ar','48000','-f','s16le','pipe:1'],{input,timeout:10000,maxBuffer:24*1024*1024});
 }
 const decodeOpus=packets=>decodeAudio('ogg',opusOgg(packets));
 const deadline=setTimeout(()=>{report.status='deadline';save();console.log('[native-rtc-qualification] '+JSON.stringify(report));for(const h of held)h.stop();for(const p of children)p.kill('SIGKILL');process.exit(1);},160000);
 try{
   const sdk=await import(`/sdks/${mode}/dist/index.js`);
+  const checkTalkback=mode==='candidate'&&['persistPair','persistRestored','persistS4'].includes(phase);
+  let talkbackChain=Promise.resolve(),sentTalkUnits=0;
+  if(checkTalkback){
+    const {RtcPmLiveStream}=await import('/sdks/candidate/dist/transport/rtc/pm-live.js');
+    const sendAudio=RtcPmLiveStream.prototype.sendAudio;
+    RtcPmLiveStream.prototype.sendAudio=function(unit){
+      sendAudio.call(this,unit);
+      sentTalkUnits++;
+    };
+  }
   if(mode==='baseline'){
     const {createRequire}=await import('node:module');
     const require=createRequire('/sdks/baseline/package.json');
@@ -46,6 +57,7 @@ try{
       debug(message){
         if(mode!=='candidate'||typeof message!=='string')return;
         if(message.startsWith('[rtc-signal] ')&&signals.length<160)signals.push(safeError(message));
+        if(message.startsWith('[rtc-pm] video:')&&report.videoDiagnostics.length<12)report.videoDiagnostics.push(safeError(message));
         if(message.startsWith('[rtc-pm] audio ')&&report.audioDiagnostics.length<30){
           report.audioDiagnostics.push(message.replace(/\bhead=\S+/,'head=[omitted]').slice(0,200));
         }
@@ -71,7 +83,7 @@ try{
       run.started=new Date().toISOString();
       const start=performance.now();let decoder,log='',finished=false,lastAudio,lastVideo;
       run.maxVideoArrivalGapMs=0;
-      const gaps=[], opus=[];let resolveReady;
+      const gaps=[], opus=[], aac=[];let resolveReady;
       const ready=new Promise(r=>{resolveReady=r;});
       let h;
       try{h=await camera.live();}catch(error){
@@ -107,10 +119,23 @@ try{
         const now=performance.now();run.audioPackets++;run.firstAudioMs??=Math.round(now-start);
         if(!run.audioCodecs.includes(frame.codec))run.audioCodecs.push(frame.codec);
         if((frame.codec==='opus'||phase==='audioFormat')&&frame.data.length>0&&frame.data.length<8192&&opus.length<3000)opus.push(Buffer.from(frame.data));
+        if(frame.codec==='aac-lc'&&frame.data.length>0&&frame.data.length<8192&&aac.length<3000)aac.push(Buffer.from(frame.data));
         if(lastAudio!==undefined)gaps.push(now-lastAudio);lastAudio=now;
       });
       const first=setTimeout(()=>resolveReady(false),30000);
-      try{const arrived=await ready;clearTimeout(first);if(arrived)await pause(phase==='audioFormat'?4500:15000);else run.firstVideoTimeout=true;}
+      try{
+        const arrived=await ready;
+        clearTimeout(first);
+        if(arrived){
+          const observation=pause(phase==='audioFormat'?4500:15000);
+          if(checkTalkback){
+            talkbackChain=talkbackChain.then(async()=>{
+              run.talkback=await probeTalkback(camera,()=>sentTalkUnits,safeError);
+            });
+            await Promise.all([observation,talkbackChain]);
+          }else await observation;
+        }else run.firstVideoTimeout=true;
+      }
       finally{
         clearTimeout(first);finished=true;
         run.observedMs=Math.round(performance.now()-start);
@@ -120,6 +145,11 @@ try{
           decoder.stdin.end();await Promise.race([closed,pause(5000)]);if(decoder.exitCode===null){decoder.kill('SIGKILL');await closed;}children.delete(decoder);
           const frames=[...log.matchAll(/Parsed_showinfo[^\n]*\bn:\s*\d+[^\n]*\bs:(\d+x\d+)/g)];
           run.decodedVideoFrames=frames.length;run.decodedGeometry=[...new Set(frames.map(m=>m[1]))];
+        }
+        if(aac.length){
+          run.aacFraming=inspectAacFraming(aac);
+          const pcm=decodeAudio('aac',Buffer.concat(aac));
+          run.aacDecode={exit:pcm.status,samples:(pcm.stdout?.length??0)/2,errors:Boolean(pcm.stderr?.length||pcm.error)};
         }
         if(opus.length){
           if(phase==='audioFormat'){

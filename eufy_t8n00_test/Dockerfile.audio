@@ -29,7 +29,7 @@ WORKDIR /sdks/baseline
 RUN curl -fsSL https://codeload.github.com/mega-yfue/eufy-sdk/tar.gz/91be47bc68fbf424121629172676a2662a339f0d | tar -xz --strip-components=1
 RUN npm ci --ignore-scripts && npm run verify && npm prune --omit=dev --ignore-scripts
 WORKDIR /sdks/candidate
-RUN curl -fsSL https://codeload.github.com/mega-yfue/eufy-sdk/tar.gz/8f96b1eca505b0feafb02952177b82463477d41e | tar -xz --strip-components=1
+RUN curl -fsSL https://codeload.github.com/mega-yfue/eufy-sdk/tar.gz/1686fb4d285dd19bb31d57567705e5d86561da45 | tar -xz --strip-components=1
 RUN npm ci --ignore-scripts && npm run verify && npm prune --omit=dev --ignore-scripts
 
 FROM ghcr.io/mega-yfue/ha-eufy-sdk-bridge:0.7.2
@@ -58,6 +58,7 @@ RUN npm ci --omit=dev --ignore-scripts && node -e "require('node-datachannel')"
 WORKDIR /app
 COPY opus-ogg.mjs /qualification/opus-ogg.mjs
 COPY rtc-audio-format.mjs /qualification/rtc-audio-format.mjs
+COPY rtc-talkback-probe.mjs /qualification/rtc-talkback-probe.mjs
 COPY native-rtc-probe.mjs /qualification/native-rtc-probe.mjs
 RUN node --check /qualification/native-rtc-probe.mjs && node --check /qualification/rtc-audio-format.mjs
 COPY run.sh /run.sh
