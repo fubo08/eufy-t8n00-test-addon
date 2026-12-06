@@ -8,11 +8,13 @@ import {probeTalkback} from './rtc-talkback-probe.mjs';
 const mode=process.argv[2];
 const phase=process.argv[3]??'previous';
 if(!['baseline','candidate'].includes(mode))throw Error('explicit qualification mode required');
-const revisions={baseline:'91be47bc68fbf424121629172676a2662a339f0d',candidate:'7c80d5557124514c0b9d4c1c74ea1f4a3a86fed6'};
-const persistedModels={persistCold:['T8P00'],persistRestored:['T8P00'],persistPair:['T8P00','T8E00'],persistS4:['T8E00']};
+const revisions={baseline:'91be47bc68fbf424121629172676a2662a339f0d',candidate:'326ec9507d8e92638ffa3f528e65843206dc1152'};
+const pairDelayMs={persistPair:0,pairE40First:2000,pairS4First:2000};
+const paired=Object.hasOwn(pairDelayMs,phase);
+const persistedModels={persistCold:['T8P00'],persistRestored:['T8P00'],persistPair:['T8P00','T8E00'],persistS4:['T8E00'],pairE40First:['T8P00','T8E00'],pairS4First:['T8E00','T8P00']};
 const persisted=Object.hasOwn(persistedModels,phase);
 const fresh=mode==='candidate'&&(!persisted||phase==='persistCold');
-const sessionDirectory='/data/rtc-7c80d555';
+const sessionDirectory='/data/rtc-326ec950';
 const sessionFile=`${sessionDirectory}/session.json`;
 const signals=[];
 const report={phase,fresh,persisted,signals,audioDiagnostics:[],videoDiagnostics:[],mode,source:revisions[mode],started:new Date().toISOString(),runs:[],scope:'Default camera.live(), decoded audio and video, and SDK talkback queue; no audible playback, per-optic selection or sync verification'};
@@ -60,7 +62,7 @@ try{
         }
       },info(){},warn(){},error(){},
     };
-    client=new sdk.EufyMega({email:options.email,...(fresh?{password:options.password}:{}),countryCode:options.country,store,autoRealtime:false,...(['persistPair','persistS4'].includes(phase)?{sessionPerCamera:true}:{}),pollMs:0,storedSnapshotCache:false,logger});
+    client=new sdk.EufyMega({email:options.email,...(fresh?{password:options.password}:{}),countryCode:options.country,store,autoRealtime:false,...(paired||phase==='persistS4'?{sessionPerCamera:true}:{}),pollMs:0,storedSnapshotCache:false,logger});
     client.on('error',()=>{});
     const login=await client.login();
     report.loginStatus=login.status;
@@ -77,12 +79,14 @@ try{
     );
     const targets=models.map(model=>attached.find(d=>d.model===model));
     if(targets.some(d=>!d))throw Error('camera_missing');
+    const pairStart=performance.now();
     const measure=async target=>{
       const camera=(await client.getDevice(target.sn)).camera();
       const run={attempt:report.runs.length+1,signalIndex:signals.length,model:target.model,viewsMethod:typeof camera?.views==='function',outputResolutionsMethod:typeof camera?.outputResolutions==='function',views:camera?.views?.(),outputs:camera?.outputResolutions?.(),videoPackets:0,audioPackets:0,audioCodecs:[],decodedVideoFrames:0,decodedGeometry:[],firstVideoMs:null,firstAudioMs:null};
       report.runs.push(run);save();
       run.started=new Date().toISOString();
       const start=performance.now();let decoder,log='',finished=false,lastAudio,lastVideo;
+      if(paired)run.pairStartOffsetMs=Math.round(start-pairStart);
       run.maxVideoArrivalGapMs=0;
       const gaps=[], opus=[], aac=[];let resolveReady;
       const ready=new Promise(r=>{resolveReady=r;});
@@ -178,7 +182,10 @@ try{
         run.maxAudioArrivalGapMs=Math.round(Math.max(0,...gaps));run.completed=new Date().toISOString();save();
       }
     };
-    if(phase==='persistPair')await Promise.all(targets.map(measure));
+    if(paired)await Promise.all(targets.map(async (target,index)=>{
+      if(index&&pairDelayMs[phase])await pause(pairDelayMs[phase]);
+      await measure(target);
+    }));
     else for(const [index,target] of targets.entries()){if(index)await pause(10000);await measure(target);}
     report.status=report.runs.every(r=>r.decodedVideoFrames>0)?'video_observed':'media_failed';
   }
