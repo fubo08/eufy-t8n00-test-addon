@@ -17,3 +17,11 @@ test('I count unique links separately from timestamps and discard private values
 test('refused tables produce no evidence',()=>{
   assert.deepEqual(summarize({},[],[]).joins,[]);
 });
+test('I exclude conflicting camera IDs and unnamed crops from the focus groups',()=>{
+  const data={history_record_info:[{device_sn:'cam',record_id:99,start_time:'2026-08-18 10:32:55'}],
+    record_crop_picture_info:[{device_sn:'other',record_id:99,person_id:12345},{record_id:99,person_id:-1}],
+    person_basic_info:[{person_id:12345,name:'private-person'}]};
+  const r=summarize(data,['cam'],['10:32']);
+  assert.equal(r.evidence[0].conflicts,1);
+  assert.deepEqual(r.evidence[0].groups,[]);
+});
