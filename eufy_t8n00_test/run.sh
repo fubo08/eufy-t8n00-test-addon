@@ -1,6 +1,17 @@
 #!/bin/sh
 set -eu
 profile="$(jq -r '.qualification_profile // "combined78"' /data/options.json)"
+if [ "$profile" = personHistory294 ]; then
+  cd /profiles/personHistory294
+  export PATH="$PWD:$PATH" BRIDGE_APP_DIR="$PWD" EUFY_NVR_PERSON_HISTORY=1
+  export EUFY_EMAIL="$(jq -r '.email' /data/options.json)"
+  export EUFY_PASSWORD="$(jq -r '.password' /data/options.json)"
+  export EUFY_COUNTRY="$(jq -r '.country' /data/options.json)"
+  export EUFY_SESSION=/data/.eufy-session.json GO2RTC_CONFIG=/data/go2rtc.yaml
+  export BRIDGE_HOST=0.0.0.0 BRIDGE_PORT=3000
+  echo 'Test 0.3.90 bridge 272d7aacc97f43c9dd8d5342a2c08ed0166886b1 SDK 0.7.0-beta.75'
+  exec node server.mjs
+fi
 if [ "$profile" = stationEvents ]; then
   exec node /qualification/events/probe.mjs
 fi
