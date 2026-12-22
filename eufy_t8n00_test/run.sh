@@ -1,6 +1,9 @@
 #!/bin/sh
 set -eu
 profile="$(jq -r '.qualification_profile // "combined78"' /data/options.json)"
+if [ "$profile" = stationEvents ]; then
+  exec node /qualification/events/probe.mjs
+fi
 case "$profile" in sdkAudioFormat) exec node /qualification/native-rtc-probe.mjs candidate audioFormat ;; sdkSoloTalkback) exec node /qualification/native-rtc-probe.mjs candidate soloTalkback ;; esac
 case "$profile" in
   sdkPairE40First) exec node /qualification/native-rtc-probe.mjs candidate pairE40First ;;

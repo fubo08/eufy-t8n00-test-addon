@@ -61,6 +61,11 @@ COPY rtc-audio-format.mjs /qualification/rtc-audio-format.mjs
 COPY rtc-talkback-probe.mjs /qualification/rtc-talkback-probe.mjs
 COPY native-rtc-probe.mjs /qualification/native-rtc-probe.mjs
 RUN node --check /qualification/native-rtc-probe.mjs && node --check /qualification/rtc-audio-format.mjs
+WORKDIR /qualification/events
+RUN npm install --prefix /qualification/events --ignore-scripts --omit=dev --no-audit --no-fund @mega-yfue/eufy-sdk@0.7.0-beta.75
+COPY station-events/ ./
+RUN node --test probe.test.mjs && node --check probe.mjs && node --input-type=module -e "import { EufyMega, LoginStatus, MemorySessionStore } from '@mega-yfue/eufy-sdk'; if (!EufyMega.prototype.readStationTable || !LoginStatus || !MemorySessionStore) process.exit(1)"
+WORKDIR /app
 COPY run.sh /run.sh
 RUN chmod +x /run.sh && sh -n /run.sh
 CMD ["/run.sh"]
