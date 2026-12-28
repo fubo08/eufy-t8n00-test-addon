@@ -65,19 +65,19 @@ WORKDIR /qualification/events
 RUN npm install --prefix /qualification/events --ignore-scripts --omit=dev --no-audit --no-fund @mega-yfue/eufy-sdk@0.7.0-beta.75
 COPY station-events/ ./
 RUN node --test probe.test.mjs && node --check probe.mjs && node --input-type=module -e "import { EufyMega, LoginStatus, MemorySessionStore } from '@mega-yfue/eufy-sdk'; if (!EufyMega.prototype.readStationTable || !LoginStatus || !MemorySessionStore) process.exit(1)"
-WORKDIR /profiles/personHistory294
-RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/272d7aacc97f43c9dd8d5342a2c08ed0166886b1 | tar -xz --strip-components=1 \
- && npm ci --omit=dev --no-audit --no-fund \
- && npm install --omit=dev --no-save --no-audit --no-fund @mega-yfue/eufy-sdk@0.7.0-beta.75 \
- && node --test test/nvr-person-history.test.mjs
-ARG TARGETARCH
-RUN curl -fsSL -o ./go2rtc "https://github.com/AlexxIT/go2rtc/releases/download/v1.11.0/go2rtc_linux_${TARGETARCH:-amd64}" && chmod +x ./go2rtc
+# The previous build, kept to go back to.
 WORKDIR /profiles/personHistoryReview
 RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/87ce5aba33e49b6a294ef8d3a6a4e60a7eead0e3 | tar -xz --strip-components=1 \
  && npm ci --omit=dev --no-audit --no-fund \
- && node --test test/nvr-person-history.test.mjs \
- && cp /profiles/personHistory294/go2rtc ./go2rtc
+ && node --test test/nvr-person-history.test.mjs
+ARG TARGETARCH
+RUN curl -fsSL -o ./go2rtc "https://github.com/AlexxIT/go2rtc/releases/download/v1.11.0/go2rtc_linux_${TARGETARCH:-amd64}" && chmod +x ./go2rtc
 COPY station-events/review-evidence.mjs ./
+WORKDIR /profiles/personHistory
+RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/9ca51f73789e66b8738b50d1ff3046456b7179eb | tar -xz --strip-components=1 \
+ && npm ci --omit=dev --no-audit --no-fund \
+ && node --test test/nvr-person-history.test.mjs \
+ && cp /profiles/personHistoryReview/go2rtc ./go2rtc
 WORKDIR /app
 COPY run.sh /run.sh
 RUN chmod +x /run.sh && sh -n /run.sh

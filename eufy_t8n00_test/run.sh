@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 profile="$(jq -r '.qualification_profile // "combined78"' /data/options.json)"
-if [ "$profile" = personHistory294 ] || [ "$profile" = personHistoryReview ]; then
+if [ "$profile" = personHistory ] || [ "$profile" = personHistoryReview ]; then
   cd "/profiles/$profile"
   export PATH="$PWD:$PATH" BRIDGE_APP_DIR="$PWD" EUFY_NVR_PERSON_HISTORY=1
   export EUFY_EMAIL="$(jq -r '.email' /data/options.json)"
@@ -10,10 +10,10 @@ if [ "$profile" = personHistory294 ] || [ "$profile" = personHistoryReview ]; th
   export EUFY_SESSION=/data/.eufy-session.json GO2RTC_CONFIG=/data/go2rtc.yaml
   export BRIDGE_HOST=0.0.0.0 BRIDGE_PORT=3000
   if [ "$profile" = personHistoryReview ]; then
-    echo 'Test 0.3.91 bridge 87ce5aba33e49b6a294ef8d3a6a4e60a7eead0e3 SDK 0.7.0'
+    echo 'Bridge 87ce5aba33e49b6a294ef8d3a6a4e60a7eead0e3 SDK 0.7.0'
     exec node --import ./review-evidence.mjs server.mjs
   fi
-  echo 'Bridge 272d7aacc97f43c9dd8d5342a2c08ed0166886b1 SDK 0.7.0-beta.75'
+  echo 'Bridge 9ca51f73789e66b8738b50d1ff3046456b7179eb SDK 0.8.0'
   exec node server.mjs
 fi
 if [ "$profile" = stationEvents ]; then
