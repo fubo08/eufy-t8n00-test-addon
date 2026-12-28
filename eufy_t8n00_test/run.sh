@@ -13,7 +13,7 @@ if [ "$profile" = personHistory ] || [ "$profile" = personHistoryReview ]; then
     echo 'Bridge 87ce5aba33e49b6a294ef8d3a6a4e60a7eead0e3 SDK 0.7.0'
     exec node --import ./review-evidence.mjs server.mjs
   fi
-  echo 'Bridge 9ca51f73789e66b8738b50d1ff3046456b7179eb SDK 0.8.0'
+  echo 'Bridge c409c99bdb041586934ba82032aee9d4efe0057b SDK 0.8.0'
   exec node server.mjs
 fi
 if [ "$profile" = stationEvents ]; then

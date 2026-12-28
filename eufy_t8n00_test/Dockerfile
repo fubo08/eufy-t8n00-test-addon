@@ -74,7 +74,7 @@ ARG TARGETARCH
 RUN curl -fsSL -o ./go2rtc "https://github.com/AlexxIT/go2rtc/releases/download/v1.11.0/go2rtc_linux_${TARGETARCH:-amd64}" && chmod +x ./go2rtc
 COPY station-events/review-evidence.mjs ./
 WORKDIR /profiles/personHistory
-RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/9ca51f73789e66b8738b50d1ff3046456b7179eb | tar -xz --strip-components=1 \
+RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/c409c99bdb041586934ba82032aee9d4efe0057b | tar -xz --strip-components=1 \
  && npm ci --omit=dev --no-audit --no-fund \
  && node --test test/nvr-person-history.test.mjs \
  && cp /profiles/personHistoryReview/go2rtc ./go2rtc
