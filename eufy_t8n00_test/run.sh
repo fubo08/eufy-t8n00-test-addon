@@ -9,6 +9,7 @@ if [ "$profile" = personHistory ] || [ "$profile" = personHistoryReview ]; then
   export EUFY_COUNTRY="$(jq -r '.country' /data/options.json)"
   export EUFY_SESSION=/data/.eufy-session.json GO2RTC_CONFIG=/data/go2rtc.yaml
   export BRIDGE_HOST=0.0.0.0 BRIDGE_PORT=3000
+  if [ "$(jq -r '.debug_p2p // false' /data/options.json)" = true ]; then export BRIDGE_DEBUG_P2P=1; fi
   if [ "$profile" = personHistoryReview ]; then
     echo 'Bridge 87ce5aba33e49b6a294ef8d3a6a4e60a7eead0e3 SDK 0.7.0'
     exec node --import ./review-evidence.mjs server.mjs
