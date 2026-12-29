@@ -5,8 +5,8 @@
 //    call lasts. Read the plain form first and the base64 form after it.
 // 2. A refused live start and one that was never answered end in the same message. Name the NVR's code.
 //
-// 3. Each camera's live view runs on a client of its own: login, app id and data channel. A login or an app id of
-//    its own was measured and is not enough: a second view still ended the first.
+// 3. Each camera's live view runs on a client of its own: login and data channel. A login of its own on a shared
+//    data channel was measured and is not enough: a second view still ended the first.
 //
 // Each text must occur exactly once: with another SDK version the build stops instead of half patching it.
 import fs from "node:fs";
@@ -34,10 +34,6 @@ const edits = [
     "station(route) {\n    const sn = route.stationSn;\n    const key = route.lane ?? sn;\n    const known = this.stations.get(key);",
   ],
   [
-    "appId: this.deps.appId,",
-    "appId: route.lane ? createHash(\"md5\").update(`${this.deps.appId}:${key}`).digest(\"hex\").slice(0, 16) : this.deps.appId,",
-  ],
-  [
     "token: this.deps.tokens?.get(sn),",
     "token: this.deps.tokens?.get(key),",
   ],
@@ -56,10 +52,6 @@ const edits = [
   [
     "const st = this.stations.get(sn);\n        const sent2",
     "const st = this.stations.get(route.lane ?? sn);\n        const sent2",
-  ],
-  [
-    "const parent = lenses ? route.cameraSn : sn;",
-    "const parent = lenses ? route.cameraSn : route.lane ?? sn;",
   ],
 ];
 let text = fs.readFileSync(file, "utf8");
