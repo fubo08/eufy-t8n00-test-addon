@@ -1,0 +1,19 @@
+--- a/src/routes/stream-clients.mjs
++++ b/src/routes/stream-clients.mjs
+@@ -12,7 +12,15 @@
+   const dedicatedStreamClient = ctx.streamClientFor ?? streamClientFor;
+   const dropDedicatedClient = ctx.dropStreamClient ?? dropStreamClient;
+   const controlLeases = new WeakSet();
+-  const isOwnStation = (sn) => Boolean(eufy && sn && eufy.deviceState?.(sn)?.stationSn === sn);
++  // A T8N00 NVR drops a client's data channel, and then its live view, when further clients of the account
++  // connect: with one client per camera they push each other out. The SDK runs its cameras side by side on
++  // one client (`sessionPerCamera`), so they share the control client as a standalone camera does.
++  const isOwnStation = (sn) => {
++    const stationSn = eufy && sn ? eufy.deviceState?.(sn)?.stationSn : undefined;
++    return (
++      typeof stationSn === "string" && stationSn !== "" && (stationSn === sn || stationSn.startsWith("T8N00"))
++    );
++  };
+   // The device's model T-code from the control client's device model, or undefined. getDevice is memoized
+   // (client.mjs) and filled at boot; an uncached one takes 1-2 s, so the wait is capped at `waitMs` to keep
+   // /stream's first answer inside the consumer's 5 s DESCRIBE wait. Past the cap the model counts as unknown.
