@@ -73,10 +73,14 @@ RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/c409
  && cp /profiles/personHistoryReview/go2rtc ./go2rtc
 # The bridge's dev branch plus our change that streams T8N00 cameras on the control client, on the SDK beta.
 # NVR_OWN_CLIENT=1 (option nvr_own_client) turns that change off, for comparison runs.
+# The main view of an E40 stays both lenses in one picture, as before bridge PR 351: with one lens per view, the SDK
+# shows the main view's lens in View 1 while both run.
 WORKDIR /profiles/dev
 RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/714e8c53c9a99b1451f07e03e003332efd1d3f9f | tar -xz --strip-components=1 \
  && sed -i 's/String(stationSn).startsWith("T8N00")/(!process.env.NVR_OWN_CLIENT \&\& String(stationSn).startsWith("T8N00"))/' src/routes/stream-clients.mjs \
  && grep -q 'process.env.NVR_OWN_CLIENT' src/routes/stream-clients.mjs \
+ && sed -i 's/view === 0 && views.length === 1 ? undefined/view === 0 ? undefined/' src/camera-views.mjs \
+ && grep -q 'return view === 0 ? undefined' src/camera-views.mjs \
  && node --check src/routes/stream-clients.mjs \
  && npm ci --omit=dev --no-audit --no-fund \
  && npm install --omit=dev --no-save --no-audit --no-fund @mega-yfue/eufy-sdk@0.9.0-beta.25 \
