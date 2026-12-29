@@ -15,8 +15,7 @@ if [ "$profile" = dev ] || [ "$profile" = personHistory ] || [ "$profile" = pers
     exec node --import ./review-evidence.mjs server.mjs
   fi
   if [ "$profile" = dev ]; then
-    if [ "$(jq -r '.debug_av_clock // false' /data/options.json)" = true ]; then export EUFY_AV_CLOCK_LOG=1; fi
-    echo 'Bridge e4f01478e76de234f8864d4bdb40972857862525 SDK 0.9.0-beta.18'
+    echo 'Bridge e4f01478e76de234f8864d4bdb40972857862525 SDK 0.9.0-beta.25'
     exec node server.mjs
   fi
   echo 'Bridge c409c99bdb041586934ba82032aee9d4efe0057b SDK 0.8.0'

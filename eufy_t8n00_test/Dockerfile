@@ -77,7 +77,7 @@ RUN curl -fsSL https://codeload.github.com/mega-yfue/ha-eufy-sdk-bridge/tar.gz/e
  && node /qualification/bridge-nvr-session.mjs src/routes/stream-clients.mjs \
  && node --check src/routes/stream-clients.mjs \
  && npm ci --omit=dev --no-audit --no-fund \
- && npm install --omit=dev --no-save --no-audit --no-fund @mega-yfue/eufy-sdk@0.9.0-beta.18 \
+ && npm install --omit=dev --no-save --no-audit --no-fund @mega-yfue/eufy-sdk@0.9.0-beta.25 \
  && node /qualification/sdk-090-dev-patch.mjs node_modules/@mega-yfue/eufy-sdk/dist/index.js \
  && node --check node_modules/@mega-yfue/eufy-sdk/dist/index.js \
  && node --test test/nvr-person-history.test.mjs \

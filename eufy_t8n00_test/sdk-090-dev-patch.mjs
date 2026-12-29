@@ -1,9 +1,8 @@
-// Corrections to the installed eufy SDK 0.9.0-beta.18 for the T8N00, applied while the add-on is built.
+// Corrections to the installed eufy SDK 0.9.0-beta.25 for the T8N00, applied while the add-on is built.
 //
-// 1. Audio frames carry the NVR's own timestamp, as in https://github.com/mega-yfue/eufy-sdk/pull/955 (open).
-// 2. With EUFY_AV_CLOCK_LOG=1, one line a second compares the video and audio timestamps of a live view.
-// 3. Each camera's live view runs on a client of its own: login, app id and data channel (see
-//    sdk-080-live-patch.mjs, whose other corrections this SDK already has).
+// Each camera's live view runs on a client of its own (login, app id and data channel) that closes with the view, and a
+// push is handed on once: https://github.com/mega-yfue/eufy-sdk/pull/962 (open). The edits are the difference between
+// the SDK's bundle with and without that change.
 //
 // Each text must occur exactly once: with another SDK version the build stops instead of half patching it.
 import fs from "node:fs";
@@ -11,68 +10,213 @@ import fs from "node:fs";
 const file = process.argv[2];
 const edits = [
   [
-    "const data = payload && this.untrail(payload)?.data;",
-    "const trailed = payload && this.untrail(payload);\n    const data = trailed?.data;",
+`import { createECDH as createECDH4, randomInt as randomInt7 } from "node:crypto";
+`,
+`import { createECDH as createECDH4, createHash as createHashLane, randomInt as randomInt7 } from "node:crypto";
+`,
   ],
   [
-    'if (isAdts(plain))\n      this.emit("audio", { codec: "aac-lc", data: plain });',
-    'const sourceTimestamp = trailed?.ms;\n    this.clockLog("audio", sourceTimestamp);\n    if (isAdts(plain))\n      this.emit("audio", { codec: "aac-lc", data: plain, sourceTimestamp });',
+`  mediaProviderFor(route) {
+`,
+`  mediaProviderFor(camera) {
+    const own = this.deps.sessionPerCamera && camera.attached && camera.stationSn.startsWith("T8N00");
+    const lane = own ? \`\${camera.stationSn}/\${camera.cameraSn}\` : void 0;
+    const route = { ...camera, lane };
+`,
   ],
   [
-    'this.emit("audio", { codec: "aac-eld", data: plain, config: AAC_ELD_AUDIO_SPECIFIC_CONFIG });',
-    'this.emit("audio", { codec: "aac-eld", data: plain, config: AAC_ELD_AUDIO_SPECIFIC_CONFIG, sourceTimestamp });',
+`        const st = this.stations.get(sn);
+`,
+`        const st = this.stations.get(route.lane ?? sn);
+`,
   ],
   [
-    'this.emit("video", { codec, data, keyframe, width: 0, height: 0, sourceTimestamp: trailed.ms });\n  }',
-    `this.clockLog("video", trailed.ms);
-    this.emit("video", { codec, data, keyframe, width: 0, height: 0, sourceTimestamp: trailed.ms });
-  }
-  clockLog(kind, ms) {
-    if (process.env.EUFY_AV_CLOCK_LOG !== "1")
-      return;
-    const now = Date.now();
-    const c = this.clock ??= { id: Math.random().toString(36).slice(2, 6), at: now, video: { n: 0, none: 0, back: 0 }, audio: { n: 0, none: 0, back: 0 } };
-    const k = c[kind];
-    k.n++;
-    if (ms === void 0)
-      k.none++;
-    else {
-      if (k.ms !== void 0 && ms < k.ms)
-        k.back++;
-      k.first ??= { ms, now };
-      k.ms = ms;
-      k.now = now;
+`    for (const sn of [...this.stations.keys()])
+      this.drop(sn);
+`,
+`    for (const key of [...this.stations.keys()])
+      this.drop(key);
+`,
+  ],
+  [
+`  /** The station's client, created and started on first use; a route missing its did, license or host throws. */
+  station(route) {
+    const sn = route.stationSn;
+    const known = this.stations.get(sn);
+`,
+`  /**
+   * The station's client, or the one of the route's lane, created and started on first use; a route missing its did,
+   * license or host throws. A lane logs in on its own and calls under an app id of its own.
+   */
+  station(route) {
+    const sn = route.stationSn;
+    const key = route.lane ?? sn;
+    const known = this.stations.get(key);
+`,
+  ],
+  [
+`      appId: this.deps.appId,
+      token: this.deps.tokens?.get(sn),
+      logger: this.deps.logger
+    });
+    signal.on("token", (t) => this.deps.tokens?.set(sn, t));
+`,
+`      appId: route.lane ? createHashLane("md5").update(\`\${this.deps.appId}:\${key}\`).digest("hex").slice(0, 16) : this.deps.appId,
+      token: this.deps.tokens?.get(key),
+      logger: this.deps.logger
+    });
+    signal.on("token", (t) => this.deps.tokens?.set(key, t));
+`,
+  ],
+  [
+`        if (this.stations.get(sn) === st)
+          this.stations.delete(sn);
+`,
+`        if (this.stations.get(key) === st)
+          this.stations.delete(key);
+`,
+  ],
+  [
+`      logins: 0
+    };
+    this.stations.set(sn, st);
+`,
+`      logins: 0,
+      lane: route.lane,
+      holds: 0
+    };
+    this.stations.set(key, st);
+`,
+  ],
+  [
+`        placed.on("notify", (_cmd, body, head) => this.deps.onFrame?.(sn, decodeFrame(sn, parseDataFrameHeader(head), body, body, P2PDataType.DATA)));
+`,
+`        placed.on("notify", (_cmd, body, head) => {
+          if (this.reporter(sn) === placed)
+            this.deps.onFrame?.(sn, decodeFrame(sn, parseDataFrameHeader(head), body, body, P2PDataType.DATA));
+        });
+`,
+  ],
+  [
+`    await this.loggedIn(sn, st, AbortSignal.any([AbortSignal.timeout(CONNECT_TIMEOUT_MS2), ...opts.signal ? [opts.signal] : []]), opts.signal);
+    this.refuseIfWatched(route);
+    const current = this.lives.get(key);
+    if (current && current.cameraSn !== route.cameraSn) {
+      this.lives.delete(key);
+      current.source.dispose();
     }
-    if (now - c.at < 1e3)
-      return;
-    c.at = now;
-    const show = (s) => s.ms === void 0 ? \`n=\${s.n} none=\${s.none}\` : \`n=\${s.n} none=\${s.none} back=\${s.back} clock+\${s.ms - s.first.ms} wall+\${s.now - s.first.now} behind=\${s.now - s.ms}\`;
-    const gap = c.video.ms === void 0 || c.audio.ms === void 0 ? "-" : c.audio.ms - c.video.ms;
-    console.log(\`[av-clock] \${c.id} video \${show(c.video)} | audio \${show(c.audio)} | audio-video=\${gap}\`);
-  }`,
+    let entry = this.lives.get(key);
+    if (!entry) {
+      const source = new SharedLiveSource({
+        makeStream: () => entry.stream = this.pmStream(route, st, live, opts.entryType ?? 0, opts.view),
+        label: \`\${sn}#\${route.channel}\`,
+        logger: this.deps.logger,
+        powered: opts.powered,
+        batteryBudgetMs: opts.batteryBudgetMs,
+        budgetGraceMs: opts.budgetGraceMs,
+        preBufferSeconds: opts.preBufferSeconds,
+        onStopped: () => {
+          if (this.lives.get(key)?.source === source)
+            this.lives.delete(key);
+        }
+      });
+      entry = { cameraSn: route.cameraSn, source };
+      this.lives.set(key, entry);
+    }
+    return await use(entry.source);
+`,
+`    const release = this.hold(st);
+    try {
+      await this.loggedIn(sn, st, AbortSignal.any([AbortSignal.timeout(CONNECT_TIMEOUT_MS2), ...opts.signal ? [opts.signal] : []]), opts.signal);
+      this.refuseIfWatched(route);
+      const current = this.lives.get(key);
+      if (current && current.cameraSn !== route.cameraSn) {
+        this.lives.delete(key);
+        current.source.dispose();
+      }
+      let entry = this.lives.get(key);
+      if (!entry) {
+        const source = new SharedLiveSource({
+          makeStream: () => entry.stream = this.pmStream(route, this.station(route), live, opts.entryType ?? 0, opts.view),
+          label: \`\${sn}#\${route.channel}\`,
+          logger: this.deps.logger,
+          powered: opts.powered,
+          batteryBudgetMs: opts.batteryBudgetMs,
+          budgetGraceMs: opts.budgetGraceMs,
+          preBufferSeconds: opts.preBufferSeconds,
+          onStopped: () => {
+            if (this.lives.get(key)?.source === source)
+              this.lives.delete(key);
+          }
+        });
+        entry = { cameraSn: route.cameraSn, source };
+        this.lives.set(key, entry);
+      }
+      return await use(entry.source);
+    } finally {
+      release();
+    }
+`,
   ],
   [
-    "  mediaProviderFor(route) {\n    return {\n      live: (opts) => this.withLiveSource(",
-    "  mediaProviderFor(camera) {\n    const lane = this.deps.sessionPerCamera && camera.attached ? `${camera.stationSn}/${camera.cameraSn}` : void 0;\n    const route = { ...camera, lane };\n    return {\n      live: (opts) => this.withLiveSource(",
+`    const release = this.holdDataChannel(route, st);
+`,
+`    const closeData = this.holdDataChannel(route, st);
+    const release = this.hold(st);
+`,
   ],
   [
-    "station(route) {\n    const sn = route.stationSn;\n    const known = this.stations.get(sn);",
-    "station(route) {\n    const sn = route.stationSn;\n    const key = route.lane ?? sn;\n    const known = this.stations.get(key);",
+`      st.signal.hangup(placed.call.uuid);
+`,
+`      st.signal.hangup(placed.call.uuid);
+      closeData();
+`,
   ],
   [
-    "appId: this.deps.appId,",
-    'appId: route.lane ? createHash("md5").update(`${this.deps.appId}:${key}`).digest("hex").slice(0, 16) : this.deps.appId,',
+`      st.kept = true;
+`,
+`      st.kept = true;
+      const release = this.hold(st);
+`,
   ],
-  ["token: this.deps.tokens?.get(sn),", "token: this.deps.tokens?.get(key),"],
-  ["this.deps.tokens?.set(sn, t)", "this.deps.tokens?.set(key, t)"],
   [
-    "if (this.stations.get(sn) === st)\n          this.stations.delete(sn);",
-    "if (this.stations.get(key) === st)\n          this.stations.delete(key);",
+`        this.deps.logger?.warn(\`[rtc] \${sn} live \${cmd} over the data channel: \${String(e)}\`);
+        return false;
+      }
+`,
+`        this.deps.logger?.warn(\`[rtc] \${sn} live \${cmd} over the data channel: \${String(e)}\`);
+        return false;
+      } finally {
+        release();
+      }
+`,
   ],
-  ["this.stations.set(sn, st);", "this.stations.set(key, st);"],
   [
-    "const st = this.stations.get(sn);\n        const sent2",
-    "const st = this.stations.get(route.lane ?? sn);\n        const sent2",
+`  drop(sn) {
+    const st = this.stations.get(sn);
+    this.stations.delete(sn);
+`,
+`  /** The one channel whose notifies are handed on: the station's shared one when connected, else a lane's. */
+  reporter(sn) {
+    const lanes = [...this.stations].filter(([key]) => key.startsWith(\`\${sn}/\`)).map(([, st]) => st);
+    return [this.stations.get(sn), ...lanes].find((st) => st?.data?.connected)?.data;
+  }
+  /** Keep a client in use until the returned function is called; a lane's client closes with its last use. */
+  hold(st) {
+    st.holds++;
+    let held = true;
+    return () => {
+      if (!held)
+        return;
+      held = false;
+      if (!--st.holds && st.lane && this.stations.get(st.lane) === st)
+        this.drop(st.lane);
+    };
+  }
+  drop(key) {
+    const st = this.stations.get(key);
+    this.stations.delete(key);
+`,
   ],
 ];
 let text = fs.readFileSync(file, "utf8");
