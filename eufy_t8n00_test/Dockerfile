@@ -71,10 +71,12 @@ RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/c409
  && node --check node_modules/@mega-yfue/eufy-sdk/dist/index.js \
  && node --test test/nvr-person-history.test.mjs \
  && cp /profiles/personHistoryReview/go2rtc ./go2rtc
-# The bridge's dev branch on the SDK beta.
+# The bridge's dev branch plus our change that streams T8N00 cameras on the control client, on the SDK beta.
+# NVR_OWN_CLIENT=1 (option nvr_own_client) turns that change off, for comparison runs.
 WORKDIR /profiles/dev
-RUN curl -fsSL https://codeload.github.com/mega-yfue/ha-eufy-sdk-bridge/tar.gz/e4f01478e76de234f8864d4bdb40972857862525 | tar -xz --strip-components=1 \
- && node /qualification/bridge-nvr-session.mjs src/routes/stream-clients.mjs \
+RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/137b2df1a45567b38fac2eb81df9f69fc5f075f9 | tar -xz --strip-components=1 \
+ && sed -i 's/String(stationSn).startsWith("T8N00")/(!process.env.NVR_OWN_CLIENT \&\& String(stationSn).startsWith("T8N00"))/' src/routes/stream-clients.mjs \
+ && grep -q 'process.env.NVR_OWN_CLIENT' src/routes/stream-clients.mjs \
  && node --check src/routes/stream-clients.mjs \
  && npm ci --omit=dev --no-audit --no-fund \
  && npm install --omit=dev --no-save --no-audit --no-fund @mega-yfue/eufy-sdk@0.9.0-beta.25 \
