@@ -74,7 +74,7 @@ RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/c409
 # The bridge's dev branch plus our change that streams T8N00 cameras on the control client, on the SDK beta.
 # NVR_OWN_CLIENT=1 (option nvr_own_client) turns that change off, for comparison runs.
 WORKDIR /profiles/dev
-RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/137b2df1a45567b38fac2eb81df9f69fc5f075f9 | tar -xz --strip-components=1 \
+RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/714e8c53c9a99b1451f07e03e003332efd1d3f9f | tar -xz --strip-components=1 \
  && sed -i 's/String(stationSn).startsWith("T8N00")/(!process.env.NVR_OWN_CLIENT \&\& String(stationSn).startsWith("T8N00"))/' src/routes/stream-clients.mjs \
  && grep -q 'process.env.NVR_OWN_CLIENT' src/routes/stream-clients.mjs \
  && node --check src/routes/stream-clients.mjs \
