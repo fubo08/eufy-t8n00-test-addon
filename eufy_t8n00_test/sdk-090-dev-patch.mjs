@@ -74,7 +74,6 @@ const edits = [
     "const st = this.stations.get(sn);\n        const sent2",
     "const st = this.stations.get(route.lane ?? sn);\n        const sent2",
   ],
-  ["const parent = lenses ? route.cameraSn : sn;", "const parent = lenses ? route.cameraSn : route.lane ?? sn;"],
 ];
 let text = fs.readFileSync(file, "utf8");
 for (const [from, to] of edits) {
