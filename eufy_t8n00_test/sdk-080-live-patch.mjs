@@ -6,7 +6,7 @@
 // 2. A refused live start and one that was never answered end in the same message. Name the NVR's code.
 //
 // 3. Each camera's live call is placed on a signalling login and under an app id of its own. Either alone was
-//    measured and is not enough: a second view still ended the first.
+//    measured and is not enough: a second view still ended the first. Its data channel is its own as well.
 //
 // Each text must occur exactly once: with another SDK version the build stops instead of half patching it.
 import fs from "node:fs";
@@ -47,7 +47,7 @@ const edits = [
   ],
   [
     "const st = this.station(route);\n    await this.loggedIn(sn, st, AbortSignal",
-    "const st = this.station(route);\n    const caller = this.caller(route);\n    await this.loggedIn(sn, caller, AbortSignal",
+    "const st = this.caller(route);\n    const caller = st;\n    await this.loggedIn(sn, caller, AbortSignal",
   ],
   [
     "this.pmStream(route, st, live,",
