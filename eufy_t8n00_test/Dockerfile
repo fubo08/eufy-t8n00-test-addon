@@ -61,7 +61,7 @@ RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/87ce
 ARG TARGETARCH
 RUN curl -fsSL -o ./go2rtc "https://github.com/AlexxIT/go2rtc/releases/download/v1.11.0/go2rtc_linux_${TARGETARCH:-amd64}" && chmod +x ./go2rtc
 COPY station-events/review-evidence.mjs ./
-COPY sdk-080-live-patch.mjs sdk-090-dev-patch.mjs bridge-nvr-session.mjs /qualification/
+COPY sdk-080-live-patch.mjs sdk-090-dev-patch.mjs sdk-live-stats-patch.mjs bridge-nvr-session.mjs /qualification/
 WORKDIR /profiles/personHistory
 RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/c409c99bdb041586934ba82032aee9d4efe0057b | tar -xz --strip-components=1 \
  && node /qualification/bridge-nvr-session.mjs src/routes/stream-clients.mjs \
@@ -81,6 +81,7 @@ RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/137b
  && npm ci --omit=dev --no-audit --no-fund \
  && npm install --omit=dev --no-save --no-audit --no-fund @mega-yfue/eufy-sdk@0.9.0-beta.25 \
  && node /qualification/sdk-090-dev-patch.mjs node_modules/@mega-yfue/eufy-sdk/dist/index.js \
+ && node /qualification/sdk-live-stats-patch.mjs node_modules/@mega-yfue/eufy-sdk/dist/index.js \
  && node --check node_modules/@mega-yfue/eufy-sdk/dist/index.js \
  && node --test test/nvr-person-history.test.mjs \
  && cp /profiles/personHistoryReview/go2rtc ./go2rtc

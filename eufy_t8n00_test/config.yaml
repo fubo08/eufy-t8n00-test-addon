@@ -1,5 +1,5 @@
 name: eufy T8N00 RTC Test Bridge
-version: "0.3.110"
+version: "0.3.111"
 slug: eufy_t8n00_test
 stage: experimental
 description: Experimental T8N00 WebRTC command bridge. Run only one bridge per eufy account.
@@ -102,6 +102,7 @@ schema:
   debug: bool
   debug_p2p: bool
   nvr_own_client: bool?
+  debug_live_stats: "bool?"
   go2rtc_enable: bool
   rtc_video_ice_policy: list(relay|all)
   rtc_command_ice_policy: list(relay|all)
