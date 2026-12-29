@@ -15,6 +15,7 @@ if [ "$profile" = dev ] || [ "$profile" = personHistory ] || [ "$profile" = pers
     exec node --import ./review-evidence.mjs server.mjs
   fi
   if [ "$profile" = dev ]; then
+    if [ "$(jq -r '.debug_live_stats // false' /data/options.json)" = true ]; then export EUFY_LIVE_STATS=1; fi
     echo 'Bridge e4f01478e76de234f8864d4bdb40972857862525 SDK 0.9.0-beta.25'
     exec node server.mjs
   fi
