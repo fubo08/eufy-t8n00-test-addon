@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 profile="$(jq -r '.qualification_profile // "combined78"' /data/options.json)"
-if [ "$profile" = personHistory ] || [ "$profile" = personHistoryReview ]; then
+if [ "$profile" = dev ] || [ "$profile" = personHistory ] || [ "$profile" = personHistoryReview ]; then
   cd "/profiles/$profile"
   export PATH="$PWD:$PATH" BRIDGE_APP_DIR="$PWD" EUFY_NVR_PERSON_HISTORY=1
   export EUFY_EMAIL="$(jq -r '.email' /data/options.json)"
@@ -13,6 +13,11 @@ if [ "$profile" = personHistory ] || [ "$profile" = personHistoryReview ]; then
   if [ "$profile" = personHistoryReview ]; then
     echo 'Bridge 87ce5aba33e49b6a294ef8d3a6a4e60a7eead0e3 SDK 0.7.0'
     exec node --import ./review-evidence.mjs server.mjs
+  fi
+  if [ "$profile" = dev ]; then
+    if [ "$(jq -r '.debug_av_clock // false' /data/options.json)" = true ]; then export EUFY_AV_CLOCK_LOG=1; fi
+    echo 'Bridge e4f01478e76de234f8864d4bdb40972857862525 SDK 0.9.0-beta.18'
+    exec node server.mjs
   fi
   echo 'Bridge c409c99bdb041586934ba82032aee9d4efe0057b SDK 0.8.0'
   exec node server.mjs
