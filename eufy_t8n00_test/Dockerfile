@@ -76,7 +76,7 @@ RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/c409
 # The main view of an E40 stays both lenses in one picture, as before bridge PR 351: with one lens per view, the SDK
 # shows the main view's lens in View 1 while both run.
 WORKDIR /profiles/dev
-RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/714e8c53c9a99b1451f07e03e003332efd1d3f9f | tar -xz --strip-components=1 \
+RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/6d4ec95333a987a1182bd3d8b3b8dae8b53bf65a | tar -xz --strip-components=1 \
  && sed -i 's/String(stationSn).startsWith("T8N00")/(!process.env.NVR_OWN_CLIENT \&\& String(stationSn).startsWith("T8N00"))/' src/routes/stream-clients.mjs \
  && grep -q 'process.env.NVR_OWN_CLIENT' src/routes/stream-clients.mjs \
  && sed -i 's/view === 0 && views.length === 1 ? undefined/view === 0 ? undefined/' src/camera-views.mjs \
