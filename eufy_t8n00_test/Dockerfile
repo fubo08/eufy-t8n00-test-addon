@@ -23,9 +23,9 @@ RUN npm ci --ignore-scripts && npm run build && npm prune --omit=dev --ignore-sc
 WORKDIR /sdks/candidate
 RUN curl -fsSL https://codeload.github.com/mega-yfue/eufy-sdk/tar.gz/326ec9507d8e92638ffa3f528e65843206dc1152 | tar -xz --strip-components=1
 RUN npm ci --ignore-scripts && npm run build && npm prune --omit=dev --ignore-scripts
-# SDK beta-0.9.0 with PR 962 in its current form, built from our branch.
+# SDK beta-0.9.0 with PR 962 and a client per view of a camera on top, built from our branch.
 WORKDIR /sdks/pr962
-RUN curl -fsSL https://codeload.github.com/fubo08/eufy-sdk/tar.gz/76aab04c9427e31f514a367b16c35f00cb7ca916 | tar -xz --strip-components=1
+RUN curl -fsSL https://codeload.github.com/fubo08/eufy-sdk/tar.gz/8a771654a9242ec276328d68a41a73e5e5699c68 | tar -xz --strip-components=1
 RUN npm ci --ignore-scripts && npm run build && rm -rf node_modules
 
 FROM ghcr.io/mega-yfue/ha-eufy-sdk-bridge:0.7.2
