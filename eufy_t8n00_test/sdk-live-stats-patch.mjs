@@ -1,5 +1,6 @@
 // Measuring aid, off unless EUFY_LIVE_STATS=1: every 5 s one line per RTC live view with what arrived, what is missing
-// in the RTP sequence, and the longest pause between packets. It changes nothing in the media path.
+// in the RTP sequence, and the longest pause between packets. `[live-clock]` lines give each
+// frame's arrival and camera time. It changes nothing in the media path.
 //
 // Each text must occur exactly once: with another SDK version the build stops instead of half patching it.
 import fs from "node:fs";
@@ -115,6 +116,47 @@ const edits = [
     `        this.deps.logger?.warn(\`[rtc] live view without a data channel: \${String(e)}\`);
 `,
     `        console.log(\`[live-stats] \${(route.lane ?? "control").slice(-4)} without a data channel: \${String(e)}\`);
+`,
+  ],
+  // Arrival and camera clock of every frame handed on, as pairs of steps in ms, one line per 5 s and track:
+  // "[live-clock] ch0 ab12 a arrival0 stamp0 +64/64 +12/64 ...". `k` marks a key frame. Issue 221.
+  [
+    `    if (isAdts(plain))
+      this.emit("audio", { codec: "aac-lc", data: plain, sourceTimestamp });
+`,
+    `    if (process.env.EUFY_LIVE_STATS === "1")
+      this.liveClock("a", sourceTimestamp);
+    if (isAdts(plain))
+      this.emit("audio", { codec: "aac-lc", data: plain, sourceTimestamp });
+`,
+  ],
+  [
+    `    this.emit("video", { codec, data, keyframe, width: 0, height: 0, sourceTimestamp: trailed.ms });
+`,
+    `    if (process.env.EUFY_LIVE_STATS === "1")
+      this.liveClock("v", trailed.ms, keyframe);
+    this.emit("video", { codec, data, keyframe, width: 0, height: 0, sourceTimestamp: trailed.ms });
+`,
+  ],
+  [
+    `  liveStats(p, pt) {
+`,
+    `  liveClock(track, stamp, keyframe) {
+    const now = Date.now();
+    const c = (this.clocks ??= {})[track] ??= { steps: [] };
+    if (!c.steps.length) {
+      c.at = now;
+      c.steps.push(\`\${now} \${stamp}\`);
+    } else
+      c.steps.push(\`+\${now - c.now}/\${stamp - c.stamp}\${keyframe ? "k" : ""}\`);
+    c.now = now;
+    c.stamp = stamp;
+    if (now - c.at < 5e3)
+      return;
+    console.log(\`[live-clock] ch\${this.startCommand?.channel} \${this.stats?.id} \${track} \${c.steps.join(" ")}\`);
+    c.steps = [];
+  }
+  liveStats(p, pt) {
 `,
   ],
 ];
