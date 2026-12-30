@@ -25,7 +25,7 @@ RUN curl -fsSL https://codeload.github.com/mega-yfue/eufy-sdk/tar.gz/326ec9507d8
 RUN npm ci --ignore-scripts && npm run build && npm prune --omit=dev --ignore-scripts
 # SDK beta-0.9.0 with PR 962 in its current form, built from our branch.
 WORKDIR /sdks/pr962
-RUN curl -fsSL https://codeload.github.com/fubo08/eufy-sdk/tar.gz/ce12e1fd6123a5ba87f4efc916df644269beaddf | tar -xz --strip-components=1
+RUN curl -fsSL https://codeload.github.com/fubo08/eufy-sdk/tar.gz/5cb3b723be7882f646d0932c828f2ce22e9adf62 | tar -xz --strip-components=1
 RUN npm ci --ignore-scripts && npm run build && rm -rf node_modules
 
 FROM ghcr.io/mega-yfue/ha-eufy-sdk-bridge:0.7.2
@@ -82,6 +82,8 @@ WORKDIR /profiles/dev
 RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/09478873152ed3709dc4a28af526f20125e6379f | tar -xz --strip-components=1 \
  && sed -i 's/String(stationSn).startsWith("T8N00")/(!process.env.NVR_OWN_CLIENT \&\& String(stationSn).startsWith("T8N00"))/' src/routes/stream-clients.mjs \
  && grep -q 'process.env.NVR_OWN_CLIENT' src/routes/stream-clients.mjs \
+ && sed -i 's/kind === "audio" \&\& cfg.streamInstantStart \&\& view === 0 ?/kind === "audio" \&\& cfg.streamInstantStart ?/' src/routes/stream.mjs \
+ && grep -q 'kind === "audio" && cfg.streamInstantStart ?' src/routes/stream.mjs \
  && node /qualification/bridge-live-stats-patch.mjs src/live-clock.mjs \
  && node --check src/live-clock.mjs \
  && node --test /qualification/person-trace.test.mjs \
