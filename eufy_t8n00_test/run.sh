@@ -16,7 +16,7 @@ if [ "$profile" = dev ] || [ "$profile" = personHistory ] || [ "$profile" = pers
   fi
   if [ "$profile" = dev ]; then
     if [ "$(jq -r '.nvr_own_client // false' /data/options.json)" = true ]; then export NVR_OWN_CLIENT=1; fi
-    echo "Bridge 1994cc947318376c6cc6d50eb827d98edb9919e2 SDK 0.9.0-beta.25 own client per NVR camera: ${NVR_OWN_CLIENT:-0}"
+    echo "Bridge 0fc0f454cd0347504684c39dd485f2653404ed4f SDK 0.9.0-beta.25 own client per NVR camera: ${NVR_OWN_CLIENT:-0}"
     if [ "$(jq -r '.debug_live_stats // false' /data/options.json)" = true ]; then export EUFY_LIVE_STATS=1; fi
     export EUFY_PERSON_TRACE="$(jq -r '.debug_person_cameras // ""' /data/options.json)"
     exec node server.mjs
