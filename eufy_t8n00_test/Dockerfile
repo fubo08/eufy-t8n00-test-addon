@@ -71,16 +71,13 @@ RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/c409
  && node --check node_modules/@mega-yfue/eufy-sdk/dist/index.js \
  && node --test test/nvr-person-history.test.mjs \
  && cp /profiles/personHistoryReview/go2rtc ./go2rtc
-# Bridge dev with PRs 362 and 365 on SDK 0.9.0-beta.34, plus SDK PR 962 (own client per T8N00 camera).
+# Bridge dev a973c63 with the combined view of both lenses (view "all", our branch) on SDK 0.9.0-beta.34, plus SDK
+# PR 962 (own client per T8N00 camera).
 # NVR_OWN_CLIENT=1 (option nvr_own_client) turns that change off, for comparison runs.
-# The main view of an E40 stays both lenses in one picture, as before bridge PR 351: with one lens per view, the SDK
-# shows the main view's lens in View 1 while both run.
 WORKDIR /profiles/dev
-RUN curl -fsSL https://codeload.github.com/mega-yfue/ha-eufy-sdk-bridge/tar.gz/a4a8722e75984edc48751d5f8d0a6bcae13eb35c | tar -xz --strip-components=1 \
+RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/09478873152ed3709dc4a28af526f20125e6379f | tar -xz --strip-components=1 \
  && sed -i 's/String(stationSn).startsWith("T8N00")/(!process.env.NVR_OWN_CLIENT \&\& String(stationSn).startsWith("T8N00"))/' src/routes/stream-clients.mjs \
  && grep -q 'process.env.NVR_OWN_CLIENT' src/routes/stream-clients.mjs \
- && sed -i 's/view === 0 && views.length === 1 ? undefined/view === 0 ? undefined/' src/camera-views.mjs \
- && grep -q 'return view === 0 ? undefined' src/camera-views.mjs \
  && node /qualification/bridge-live-stats-patch.mjs src/live-clock.mjs \
  && node --check src/live-clock.mjs \
  && node --test /qualification/person-trace.test.mjs \
@@ -92,7 +89,7 @@ RUN curl -fsSL https://codeload.github.com/mega-yfue/ha-eufy-sdk-bridge/tar.gz/a
  && node /qualification/sdk-090-dev-patch.mjs node_modules/@mega-yfue/eufy-sdk/dist/index.js \
  && node /qualification/sdk-live-stats-patch.mjs node_modules/@mega-yfue/eufy-sdk/dist/index.js \
  && node --check node_modules/@mega-yfue/eufy-sdk/dist/index.js \
- && node --test test/nvr-person-history.test.mjs \
+ && node --test test/nvr-person-history.test.mjs test/optical-views.test.mjs \
  && cp /profiles/personHistoryReview/go2rtc ./go2rtc
 WORKDIR /app
 COPY run.sh /run.sh
