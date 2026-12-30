@@ -94,7 +94,7 @@ const edits = [
 `,
     `        if (process.env.EUFY_LIVE_STATS === "1") {
           const t0 = Date.now();
-          const who = \`[live-stats] data channel \${(route.lane ?? "control").slice(-4)}\`;
+          const who = \`[live-stats] data channel \${(key === sn ? "control" : key.slice(-6))}\`;
           const open = () => [...this.stations.values()].filter((x) => x.data?.watching).length;
           console.log(\`\${who} placed, \${open()} open\`);
           const seen = setInterval(() => {
@@ -115,7 +115,7 @@ const edits = [
   [
     `        this.deps.logger?.warn(\`[rtc] live view without a data channel: \${String(e)}\`);
 `,
-    `        console.log(\`[live-stats] \${(route.lane ?? "control").slice(-4)} without a data channel: \${String(e)}\`);
+    `        console.log(\`[live-stats] \${st.key === route.stationSn ? "control" : st.key.slice(-6)} without a data channel: \${String(e)}\`);
 `,
   ],
   // Arrival and camera clock of every frame handed on, as pairs of steps in ms, one line per 5 s and track:
