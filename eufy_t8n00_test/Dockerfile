@@ -71,12 +71,12 @@ RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/c409
  && node --check node_modules/@mega-yfue/eufy-sdk/dist/index.js \
  && node --test test/nvr-person-history.test.mjs \
  && cp /profiles/personHistoryReview/go2rtc ./go2rtc
-# The bridge's dev branch plus our change that streams T8N00 cameras on the control client, on the SDK beta.
+# Bridge dev with PRs 362 and 365 on SDK 0.9.0-beta.34, plus SDK PR 962 (own client per T8N00 camera).
 # NVR_OWN_CLIENT=1 (option nvr_own_client) turns that change off, for comparison runs.
 # The main view of an E40 stays both lenses in one picture, as before bridge PR 351: with one lens per view, the SDK
 # shows the main view's lens in View 1 while both run.
 WORKDIR /profiles/dev
-RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/0fc0f454cd0347504684c39dd485f2653404ed4f | tar -xz --strip-components=1 \
+RUN curl -fsSL https://codeload.github.com/mega-yfue/ha-eufy-sdk-bridge/tar.gz/a4a8722e75984edc48751d5f8d0a6bcae13eb35c | tar -xz --strip-components=1 \
  && sed -i 's/String(stationSn).startsWith("T8N00")/(!process.env.NVR_OWN_CLIENT \&\& String(stationSn).startsWith("T8N00"))/' src/routes/stream-clients.mjs \
  && grep -q 'process.env.NVR_OWN_CLIENT' src/routes/stream-clients.mjs \
  && sed -i 's/view === 0 && views.length === 1 ? undefined/view === 0 ? undefined/' src/camera-views.mjs \
@@ -88,7 +88,7 @@ RUN curl -fsSL https://codeload.github.com/fubo08/ha-eufy-sdk-bridge/tar.gz/0fc0
  && node --check server.mjs && node --check src/person-trace.mjs && node --check src/nvr-person-history.mjs \
  && node --check src/routes/stream-clients.mjs \
  && npm ci --omit=dev --no-audit --no-fund \
- && npm install --omit=dev --no-save --no-audit --no-fund @mega-yfue/eufy-sdk@0.9.0-beta.25 \
+ && npm install --omit=dev --no-save --no-audit --no-fund @mega-yfue/eufy-sdk@0.9.0-beta.34 \
  && node /qualification/sdk-090-dev-patch.mjs node_modules/@mega-yfue/eufy-sdk/dist/index.js \
  && node /qualification/sdk-live-stats-patch.mjs node_modules/@mega-yfue/eufy-sdk/dist/index.js \
  && node --check node_modules/@mega-yfue/eufy-sdk/dist/index.js \

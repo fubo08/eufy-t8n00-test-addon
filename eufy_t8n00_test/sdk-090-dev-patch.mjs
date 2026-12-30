@@ -1,4 +1,4 @@
-// Corrections to the installed eufy SDK 0.9.0-beta.25 for the T8N00, applied while the add-on is built.
+// Corrections to the installed eufy SDK 0.9.0-beta.34 for the T8N00, applied while the add-on is built.
 //
 // Each camera's live view runs on a client of its own (login, app id and data channel) that closes with the view, and a
 // push is handed on once: https://github.com/mega-yfue/eufy-sdk/pull/962 (open). The edits are the difference between
