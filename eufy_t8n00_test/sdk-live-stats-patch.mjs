@@ -36,6 +36,18 @@ const edits = [
     }
     const fresh = () => ({ n: 0, bytes: 0, lost: 0, late: 0, pause: 0, bad: 0 });
     const s = this.stats ??= { id: Math.random().toString(36).slice(2, 6), at: now, t0: now, a: fresh(), v: fresh(), other: {}, last: {}, seq: {}, units: 0, drops: 0 };
+    if (!s.timer) {
+      s.timer = setInterval(() => {
+        const t = Date.now();
+        if (!this.running) {
+          clearInterval(s.timer);
+          console.log(\`[live-stats] ch\${this.startCommand?.channel} \${s.id} ended t=\${Math.round((t - s.t0) / 1e3)}s, last video \${t - s.last.v}ms ago\`);
+        } else if (s.last.v && t - s.last.v > 1500)
+          console.log(\`[live-stats] ch\${this.startCommand?.channel} \${s.id} stall t=\${Math.round((t - s.t0) / 1e3)}s video=\${t - s.last.v}ms audio=\${s.last.a ? t - s.last.a : "none"} any=\${t - s.any}ms ice=\${this.agent.connected} other=\${JSON.stringify(s.other)}\`);
+      }, 1e3);
+      s.timer.unref();
+    }
+    s.any = now;
     const kind = pt === AUDIO_PT ? "a" : VIDEO_PT[pt] ? "v" : void 0;
     if (kind) {
       const k = s[kind];
@@ -73,6 +85,36 @@ const edits = [
   }
   onAudio(packet) {
     const payload = rtpPayload(packet);
+`,
+  ],
+  [
+    `        placed.once("close", () => {
+          const refused = !placed.connected && this.lost(st, login);
+`,
+    `        if (process.env.EUFY_LIVE_STATS === "1") {
+          const t0 = Date.now();
+          const who = \`[live-stats] data channel \${(route.lane ?? "control").slice(-4)}\`;
+          const open = () => [...this.stations.values()].filter((x) => x.data?.watching).length;
+          console.log(\`\${who} placed, \${open()} open\`);
+          const seen = setInterval(() => {
+            if (!placed.watching)
+              return;
+            clearInterval(seen);
+            console.log(\`\${who} answered after \${Date.now() - t0}ms, \${open()} open\`);
+          }, 100);
+          placed.once("close", () => {
+            clearInterval(seen);
+            console.log(\`\${who} closed after \${Date.now() - t0}ms, ice=\${placed.connected} answered=\${Boolean(placed.watching)} rx=\${placed.rxAt ? Math.floor(Date.now() / 1e3) - placed.rxAt : "none"}s ago, \${open()} open\`);
+          });
+        }
+        placed.once("close", () => {
+          const refused = !placed.connected && this.lost(st, login);
+`,
+  ],
+  [
+    `        this.deps.logger?.warn(\`[rtc] live view without a data channel: \${String(e)}\`);
+`,
+    `        console.log(\`[live-stats] \${(route.lane ?? "control").slice(-4)} without a data channel: \${String(e)}\`);
 `,
   ],
 ];
